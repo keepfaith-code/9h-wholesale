@@ -24,6 +24,7 @@ export interface Product {
   priceTiers: PriceTier[];
   stock: number;
   image: string;
+  video?: string;
   specs: Record<string, string>;
   featured?: boolean;
   createdAt: string;

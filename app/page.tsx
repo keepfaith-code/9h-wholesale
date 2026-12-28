@@ -365,6 +365,18 @@ export default function StorefrontPage() {
                   alt={activeProduct.name}
                   className="w-full h-64 object-cover rounded-xl border border-slate-200"
                 />
+                {activeProduct.video && (
+                  <div className="mt-3">
+                    <div className="text-xs font-semibold text-slate-600 mb-1">
+                      {isZh ? "商品演示视频" : "Vídeo do Produto"}
+                    </div>
+                    <video
+                      src={activeProduct.video}
+                      controls
+                      className="w-full max-h-56 rounded-xl border border-slate-200 bg-black"
+                    />
+                  </div>
+                )}
                 <div className="mt-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                     Tabela de Preço Escalonado (BRL)

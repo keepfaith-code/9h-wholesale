@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
     image:
       (body.image || "").trim() ||
       "https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?auto=format&fit=crop&w=800&q=80",
+    video: (body.video || "").trim() || undefined,
     specs: body.specs || {},
     featured: Boolean(body.featured),
     createdAt: new Date().toISOString(),

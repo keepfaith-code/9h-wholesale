@@ -44,6 +44,7 @@ interface ProcessedItem {
   basePrice: number;
   stock: number;
   image: string;
+  video?: string;
   specs: Record<string, string>;
   errors: string[];
   warnings: string[];
@@ -149,6 +150,7 @@ export default function AutoListWorkbench({
   const [expandedDebates, setExpandedDebates] = useState<Record<string, boolean>>({});
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadedImageMap, setUploadedImageMap] = useState<Record<string, string>>({});
+  const [uploadedVideoMap, setUploadedVideoMap] = useState<Record<string, string>>({});
   const [showLlmConfig, setShowLlmConfig] = useState(false);
   const [llmProvider, setLlmProvider] = useState<"gemini" | "openai">("gemini");
   const [llmApiKey, setLlmApiKey] = useState("");
@@ -237,17 +239,27 @@ export default function AutoListWorkbench({
       const res = await fetch("/api/upload", { method: "POST", body: formData });
       const data = await res.json();
       if (res.ok && Array.isArray(data.uploaded)) {
-        const nextMap = { ...uploadedImageMap };
-        data.uploaded.forEach((u: { skuHint: string; url: string }) => {
-          nextMap[u.skuHint] = u.url;
+        const nextImgMap = { ...uploadedImageMap };
+        const nextVidMap = { ...uploadedVideoMap };
+        data.uploaded.forEach((u: { originalName: string; skuHint: string; url: string }) => {
+          if (/\.(mp4|webm|mov)$/i.test(u.originalName)) {
+            nextVidMap[u.skuHint] = u.url;
+          } else {
+            nextImgMap[u.skuHint] = u.url;
+          }
         });
-        setUploadedImageMap(nextMap);
+        setUploadedImageMap(nextImgMap);
+        setUploadedVideoMap(nextVidMap);
 
         // Auto-bind to already processed items if SKU matches filename
         setItems((prev) =>
           prev.map((it) => {
-            const matchedUrl = nextMap[it.sku.toUpperCase()];
-            return matchedUrl ? { ...it, image: matchedUrl } : it;
+            const key = it.sku.toUpperCase();
+            return {
+              ...it,
+              image: nextImgMap[key] || it.image,
+              video: nextVidMap[key] || it.video,
+            };
           })
         );
       }
@@ -307,10 +319,13 @@ export default function AutoListWorkbench({
           }
         }
       });
-      // Auto-bind uploaded local image by SKU filename
+      // Auto-bind uploaded local image/video by SKU filename
       const skuKey = (out.sku || "").trim().toUpperCase();
       if (skuKey && uploadedImageMap[skuKey] && !out.image) {
         out.image = uploadedImageMap[skuKey];
+      }
+      if (skuKey && uploadedVideoMap[skuKey]) {
+        out.video = uploadedVideoMap[skuKey];
       }
       return out;
     });
@@ -454,10 +469,10 @@ export default function AutoListWorkbench({
               <ImagePlus className="w-4 h-4" />
               {uploadingImages
                 ? "上传中..."
-                : `批量传主图 (${Object.keys(uploadedImageMap).length})`}
+                : `上传图片 / 视频 (${Object.keys(uploadedImageMap).length + Object.keys(uploadedVideoMap).length})`}
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,video/*"
                 multiple
                 onChange={handleBatchImageUpload}
                 className="hidden"
@@ -526,6 +541,60 @@ export default function AutoListWorkbench({
           placeholder="可以直接从 Excel / WPS 复制多行粘贴到这里，或点击右上角上传 .xlsx / .csv 文件..."
           className="w-full p-3.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+
+        {/* 显眼的独立图片 & 视频上传区域 */}
+        <div className="rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-emerald-900">
+                📷 商品图片 & 🎬 商品视频上传区（支持 JPG / PNG / WebP / MP4 / WebM / MOV）
+              </div>
+              <div className="text-[11px] text-emerald-700 mt-0.5">
+                可一次多选上传。文件名按 SKU 命名（如 <code>9H-XLSX-001.jpg</code> 或 <code>9H-XLSX-001.mp4</code>）时，系统会自动绑定到对应商品！
+              </div>
+            </div>
+            <label className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition shadow-sm">
+              <ImagePlus className="w-4 h-4" />
+              {uploadingImages ? "正在上传..." : "选择本地图片 / 视频文件"}
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                onChange={handleBatchImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          {(Object.keys(uploadedImageMap).length > 0 || Object.keys(uploadedVideoMap).length > 0) && (
+            <div className="flex flex-wrap gap-2.5 pt-2 border-t border-emerald-200/70">
+              {Object.entries(uploadedImageMap).map(([skuKey, url]) => (
+                <div
+                  key={`img-${skuKey}`}
+                  className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 text-[11px]"
+                >
+                  <img src={url} alt={skuKey} className="w-8 h-8 rounded object-cover" />
+                  <div>
+                    <div className="font-mono font-bold text-slate-800">{skuKey}</div>
+                    <div className="text-emerald-600">已上传主图</div>
+                  </div>
+                </div>
+              ))}
+              {Object.entries(uploadedVideoMap).map(([skuKey, url]) => (
+                <div
+                  key={`vid-${skuKey}`}
+                  className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-blue-200 text-[11px]"
+                >
+                  <video src={url} className="w-10 h-8 rounded object-cover bg-slate-900" muted />
+                  <div>
+                    <div className="font-mono font-bold text-slate-800">{skuKey}</div>
+                    <div className="text-blue-600">已上传视频</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* 智能字段映射预览区 */}
         {detectedHeaders.length > 0 && (
