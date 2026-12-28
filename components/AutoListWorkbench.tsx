@@ -159,6 +159,7 @@ export default function AutoListWorkbench({
   const [llmApiKey, setLlmApiKey] = useState("");
   const [llmModel, setLlmModel] = useState("gemini-2.0-flash");
   const [llmBaseUrl, setLlmBaseUrl] = useState("https://api.openai.com/v1");
+  const [allowUpdate, setAllowUpdate] = useState(true);
 
   async function loadLogs() {
     const res = await fetch("/api/auto-list/publish");
@@ -369,6 +370,7 @@ export default function AutoListWorkbench({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           items: mappedItems,
+          allowUpdate,
           llmConfig: llmApiKey.trim()
             ? { provider: llmProvider, apiKey: llmApiKey.trim(), model: llmModel, baseUrl: llmBaseUrl }
             : undefined,
@@ -416,7 +418,7 @@ export default function AutoListWorkbench({
       const res = await fetch("/api/auto-list/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: validTargets }),
+        body: JSON.stringify({ items: validTargets, allowUpdate }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -665,7 +667,17 @@ export default function AutoListWorkbench({
           </div>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={allowUpdate}
+              onChange={(e) => setAllowUpdate(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            允许覆盖更新已存在的 SKU（开启后可直接批量改价、更新库存，不再因重复 SKU 拦截）
+          </label>
+
           <button
             type="button"
             disabled={processing || rawRows.length === 0}
@@ -729,16 +741,6 @@ export default function AutoListWorkbench({
                           多 AI 共识分：{item.consensusScore}%
                         </span>
                       )}
-                      {item.status === "erro_validacao" && (
-                        <button
-                          type="button"
-                          onClick={() => handleSingleItemRevalidate(item)}
-                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> 修正后重新论证
-                        </button>
-                      )}
-
                       {item.status === "pronto_confirmacao" && (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                           <CheckCircle2 className="w-3.5 h-3.5" /> 共识通过 · 待人工确认

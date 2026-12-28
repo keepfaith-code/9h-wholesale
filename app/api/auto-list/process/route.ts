@@ -204,6 +204,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const rawItems: RawItem[] = Array.isArray(body.items) ? body.items : [];
   const llmConfig = body.llmConfig || {};
+  const allowUpdate = Boolean(body.allowUpdate);
   if (rawItems.length === 0) {
     return NextResponse.json({ error: "Nenhum item enviado para processamento." }, { status: 400 });
   }
@@ -227,9 +228,11 @@ export async function POST(req: NextRequest) {
     const errors: string[] = [];
     const warnings: string[] = [];
 
+    const isExisting = Boolean(sku && existingSkus.has(sku));
     if (!sku) errors.push("SKU obrigatório ausente");
     if (!name) errors.push("Nome do produto ausente");
-    if (sku && existingSkus.has(sku)) errors.push(`SKU ${sku} já existe no catálogo`);
+    if (isExisting && !allowUpdate) errors.push(`SKU ${sku} já existe no catálogo`);
+    if (isExisting && allowUpdate) warnings.push(`SKU ${sku} 已存在，确认后将覆盖更新其价格、库存与主图`);
     if (sku && batchSkus.has(sku)) errors.push(`SKU ${sku} duplicado na planilha`);
     if (sku) batchSkus.add(sku);
 
@@ -376,6 +379,7 @@ export async function POST(req: NextRequest) {
       status,
       consensusScore,
       debate,
+      isUpdate: isExisting && allowUpdate,
     };
   })
   );

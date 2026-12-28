@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Trash2, Send, CheckCircle2, ArrowLeft, ShoppingBag } from "lucide-react";
+import { Trash2, Send, CheckCircle2, ArrowLeft, ShoppingBag, MessageCircle, Printer } from "lucide-react";
 import { useRfq, getTierPrice } from "@/components/RfqContext";
 
 function formatBRL(v: number) {
@@ -34,6 +34,22 @@ export default function RfqPage() {
     const unitPrice = getTierPrice(item.product, item.quantity);
     return sum + unitPrice * item.quantity;
   }, 0);
+
+  function buildWhatsAppUrl() {
+    const lines = [
+      "Olá equipe 9H Atacado Brasil! Gostaria de solicitar uma cotação B2B:",
+      companyName ? `Empresa: ${companyName}${cnpj ? ` (CNPJ: ${cnpj})` : ""}` : "",
+      "",
+      ...items.map((i) => {
+        const up = getTierPrice(i.product, i.quantity);
+        return `• ${i.product.sku} | ${i.product.name} | Qtd: ${i.quantity} ${i.product.unit} x ${formatBRL(up)} = ${formatBRL(up * i.quantity)}`;
+      }),
+      "",
+      `Total estimado: ${formatBRL(estimatedTotal)}`,
+      notes ? `Obs: ${notes}` : "",
+    ].filter(Boolean);
+    return `https://wa.me/551140028922?text=${encodeURIComponent(lines.join("\n"))}`;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -194,16 +210,36 @@ export default function RfqPage() {
               );
             })}
 
-            <div className="bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between">
+            <div className="bg-slate-900 text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-xs text-slate-400 uppercase font-semibold">
-                  Total Estimado da Cotação
+                  Total Estimado da Cotação / 报价总计
                 </div>
                 <div className="text-xs text-slate-400">
                   Sujeito a confirmação de frete e impostos (ST/ICMS)
                 </div>
               </div>
               <div className="text-2xl font-extrabold">{formatBRL(estimatedTotal)}</div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 print:hidden">
+              <a
+                href={buildWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp 一键发送报价单
+              </a>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm inline-flex items-center justify-center gap-2 transition"
+              >
+                <Printer className="w-4 h-4" />
+                导出 / 打印 PDF 报价单
+              </button>
             </div>
           </div>
 

@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const items = Array.isArray(body.items) ? body.items : [];
+  const allowUpdate = Boolean(body.allowUpdate);
   if (items.length === 0) {
     return NextResponse.json({ error: "Nenhum item selecionado para publicação." }, { status: 400 });
   }
@@ -39,13 +40,15 @@ export async function POST(req: NextRequest) {
 
     const cat = db.categories.find((c) => c.id === categoryId);
 
+    const existingIdx = db.products.findIndex((p) => p.sku.toUpperCase() === sku);
+
     // Final server-side validation before publishing
     let failReason = "";
     if (!sku) failReason = "SKU ausente";
     else if (!name) failReason = "Nome do produto ausente";
     else if (!cat) failReason = "Categoria não selecionada ou inválida";
     else if (basePrice <= 0) failReason = "Preço base deve ser maior que zero";
-    else if (db.products.some((p) => p.sku.toUpperCase() === sku)) {
+    else if (existingIdx !== -1 && !allowUpdate) {
       failReason = `SKU ${sku} já está cadastrado no catálogo`;
     }
 
@@ -57,6 +60,41 @@ export async function POST(req: NextRequest) {
         categoryName: cat?.name || "Não definida",
         status: "falha",
         message: failReason,
+        timestamp: new Date().toISOString(),
+      };
+      db.listingLogs.unshift(log);
+      results.push(log);
+      continue;
+    }
+
+    if (existingIdx !== -1 && allowUpdate) {
+      db.products[existingIdx] = {
+        ...db.products[existingIdx],
+        name,
+        categoryId: cat!.id,
+        shortDesc: String(item.shortDesc || db.products[existingIdx].shortDesc).trim(),
+        description: String(item.description || db.products[existingIdx].description).trim(),
+        unit: String(item.unit || db.products[existingIdx].unit).trim(),
+        moq,
+        basePrice,
+        priceTiers: [
+          { minQty: moq, price: basePrice },
+          { minQty: moq * 4, price: Number((basePrice * 0.9).toFixed(2)) },
+          { minQty: moq * 10, price: Number((basePrice * 0.8).toFixed(2)) },
+        ],
+        stock,
+        image: String(item.image || db.products[existingIdx].image).trim(),
+        video: String(item.video || "").trim() || db.products[existingIdx].video,
+      };
+
+      const log: ListingLog = {
+        id: `LOG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        sku,
+        productName: name,
+        categoryName: cat!.name,
+        status: "publicado",
+        message: "已覆盖更新现有商品的价格、库存与信息",
+        productId: db.products[existingIdx].id,
         timestamp: new Date().toISOString(),
       };
       db.listingLogs.unshift(log);
