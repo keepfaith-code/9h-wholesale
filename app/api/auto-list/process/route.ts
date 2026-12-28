@@ -119,6 +119,82 @@ function generateConstrainedContent(item: {
   };
 }
 
+async function enhanceWithRealLLM(
+  item: { name: string; unit: string; moq: number; specs: Record<string, string>; notes: string },
+  llmConfig?: { provider?: string; apiKey?: string; model?: string; baseUrl?: string }
+): Promise<{ title: string; shortDesc: string; description: string; usedLLM: boolean } | null> {
+  const apiKey = llmConfig?.apiKey?.trim() || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  const provider =
+    llmConfig?.provider || (process.env.GEMINI_API_KEY && !process.env.OPENAI_API_KEY ? "gemini" : "openai");
+
+  const prompt = `Você é um especialista B2B de atacado no Brasil (9H Atacado).
+Com base EXCLUSIVAMENTE nos dados abaixo, gere um JSON válido com as chaves "title" (máx 85 caracteres, em pt-BR), "shortDesc" (máx 150 caracteres, em pt-BR) e "description" (1 parágrafo comercial B2B em pt-BR, sem inventar especificações e sem usar termos proibidos como "100% original" ou "indestrutível").
+Dados:
+Nome original: ${item.name}
+Unidade: ${item.unit}, MOQ: ${item.moq}
+Especificações: ${JSON.stringify(item.specs)}
+Notas: ${item.notes}
+Responda APENAS com JSON puro.`;
+
+  try {
+    if (provider === "gemini") {
+      const model = llmConfig?.model || "gemini-2.0-flash";
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) return null;
+      const parsed = JSON.parse(text);
+      return {
+        title: String(parsed.title || item.name).slice(0, 90),
+        shortDesc: String(parsed.shortDesc || "").slice(0, 160),
+        description: String(parsed.description || ""),
+        usedLLM: true,
+      };
+    } else {
+      const baseUrl = (llmConfig?.baseUrl || "https://api.openai.com/v1").replace(/\/$/, "");
+      const model = llmConfig?.model || "gpt-4o-mini";
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          response_format: { type: "json_object" },
+        }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (!text) return null;
+      const parsed = JSON.parse(text);
+      return {
+        title: String(parsed.title || item.name).slice(0, 90),
+        shortDesc: String(parsed.shortDesc || "").slice(0, 160),
+        description: String(parsed.description || ""),
+        usedLLM: true,
+      };
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
@@ -127,6 +203,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const rawItems: RawItem[] = Array.isArray(body.items) ? body.items : [];
+  const llmConfig = body.llmConfig || {};
   if (rawItems.length === 0) {
     return NextResponse.json({ error: "Nenhum item enviado para processamento." }, { status: 400 });
   }
@@ -135,7 +212,8 @@ export async function POST(req: NextRequest) {
   const existingSkus = new Set(db.products.map((p) => p.sku.toUpperCase()));
   const batchSkus = new Set<string>();
 
-  const processed = rawItems.map((raw, index) => {
+  const processed = await Promise.all(
+    rawItems.map(async (raw, index) => {
     const sku = String(raw.sku || "").trim().toUpperCase();
     const name = String(raw.name || "").trim();
     const unit = String(raw.unit || "caixa").trim();
@@ -161,17 +239,23 @@ export async function POST(req: NextRequest) {
 
     if (!image) {
       warnings.push("Sem URL de imagem (será usada imagem padrão se não informar)");
-    } else if (!/^https?:\/\/.+/i.test(image)) {
-      errors.push("URL da imagem inválida (deve iniciar com http:// ou https://)");
+    } else if (!/^(https?:\/\/|\/images\/)/i.test(image)) {
+      errors.push("URL da imagem inválida (use http://, https:// ou envie imagem local)");
     }
 
-    const generated = generateConstrainedContent({
-      name: name || "Produto sem título",
-      unit,
-      moq: moq > 0 ? moq : 1,
-      specs,
-      notes,
-    });
+    const llmResult = await enhanceWithRealLLM(
+      { name: name || "Produto sem título", unit, moq: moq > 0 ? moq : 1, specs, notes },
+      llmConfig
+    );
+    const generated =
+      llmResult ||
+      generateConstrainedContent({
+        name: name || "Produto sem título",
+        unit,
+        moq: moq > 0 ? moq : 1,
+        specs,
+        notes,
+      });
 
     const catMatch = matchCategory(name, String(raw.rawCategory || ""), db.categories);
     if (!catMatch.matched) {
@@ -292,7 +376,8 @@ export async function POST(req: NextRequest) {
       consensusScore,
       debate,
     };
-  });
+  })
+  );
 
   return NextResponse.json({ items: processed });
 }

@@ -16,6 +16,8 @@ import {
   ChevronUp,
   Scale,
   Columns3,
+  ImagePlus,
+  Settings2,
 } from "lucide-react";
 import { Category, ListingLog } from "@/lib/types";
 
@@ -145,6 +147,13 @@ export default function AutoListWorkbench({
   const [processing, setProcessing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [expandedDebates, setExpandedDebates] = useState<Record<string, boolean>>({});
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadedImageMap, setUploadedImageMap] = useState<Record<string, string>>({});
+  const [showLlmConfig, setShowLlmConfig] = useState(false);
+  const [llmProvider, setLlmProvider] = useState<"gemini" | "openai">("gemini");
+  const [llmApiKey, setLlmApiKey] = useState("");
+  const [llmModel, setLlmModel] = useState("gemini-2.0-flash");
+  const [llmBaseUrl, setLlmBaseUrl] = useState("https://api.openai.com/v1");
 
   async function loadLogs() {
     const res = await fetch("/api/auto-list/publish");
@@ -218,6 +227,72 @@ export default function AutoListWorkbench({
     }
   }
 
+  async function handleBatchImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingImages(true);
+    try {
+      const formData = new FormData();
+      Array.from(files).forEach((f) => formData.append("files", f));
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.uploaded)) {
+        const nextMap = { ...uploadedImageMap };
+        data.uploaded.forEach((u: { skuHint: string; url: string }) => {
+          nextMap[u.skuHint] = u.url;
+        });
+        setUploadedImageMap(nextMap);
+
+        // Auto-bind to already processed items if SKU matches filename
+        setItems((prev) =>
+          prev.map((it) => {
+            const matchedUrl = nextMap[it.sku.toUpperCase()];
+            return matchedUrl ? { ...it, image: matchedUrl } : it;
+          })
+        );
+      }
+    } finally {
+      setUploadingImages(false);
+    }
+  }
+
+  async function handleSingleItemRevalidate(item: ProcessedItem) {
+    const res = await fetch("/api/auto-list/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            sku: item.sku,
+            name: item.name,
+            rawCategory: categories.find((c) => c.id === item.categoryId)?.name || "",
+            basePrice: item.basePrice,
+            moq: item.moq,
+            stock: item.stock,
+            unit: item.unit,
+            image: item.image,
+            specsText: Object.entries(item.specs || {})
+              .map(([k, v]) => `${k}:${v}`)
+              .join("; "),
+          },
+        ],
+        llmConfig: llmApiKey.trim()
+          ? { provider: llmProvider, apiKey: llmApiKey.trim(), model: llmModel, baseUrl: llmBaseUrl }
+          : undefined,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.items?.[0]) {
+      const updated = { ...data.items[0], rowId: item.rowId };
+      if (item.categoryId && !updated.categoryId) {
+        updated.categoryId = item.categoryId;
+        updated.categoryName = categories.find((c) => c.id === item.categoryId)?.name || "";
+        if (updated.errors.length === 0) updated.status = "pronto_confirmacao";
+      }
+      setItems((prev) => prev.map((it) => (it.rowId === item.rowId ? updated : it)));
+    }
+  }
+
   async function handleProcess() {
     if (rawRows.length === 0) return;
 
@@ -225,7 +300,6 @@ export default function AutoListWorkbench({
       const out: Record<string, string> = {};
       Object.entries(columnMap).forEach(([header, target]) => {
         if (target !== "ignore" && row[header] !== undefined) {
-          // If multiple columns map to specsText or notes, concatenate them
           if (out[target] && (target === "specsText" || target === "notes")) {
             out[target] = `${out[target]}; ${header}:${row[header]}`;
           } else {
@@ -233,6 +307,11 @@ export default function AutoListWorkbench({
           }
         }
       });
+      // Auto-bind uploaded local image by SKU filename
+      const skuKey = (out.sku || "").trim().toUpperCase();
+      if (skuKey && uploadedImageMap[skuKey] && !out.image) {
+        out.image = uploadedImageMap[skuKey];
+      }
       return out;
     });
 
@@ -241,7 +320,12 @@ export default function AutoListWorkbench({
       const res = await fetch("/api/auto-list/process", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: mappedItems }),
+        body: JSON.stringify({
+          items: mappedItems,
+          llmConfig: llmApiKey.trim()
+            ? { provider: llmProvider, apiKey: llmApiKey.trim(), model: llmModel, baseUrl: llmBaseUrl }
+            : undefined,
+        }),
       });
       const data = await res.json();
       if (res.ok && Array.isArray(data.items)) {
@@ -366,8 +450,74 @@ export default function AutoListWorkbench({
                 className="hidden"
               />
             </label>
+            <label className="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition">
+              <ImagePlus className="w-4 h-4" />
+              {uploadingImages
+                ? "上传中..."
+                : `批量传主图 (${Object.keys(uploadedImageMap).length})`}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleBatchImageUpload}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowLlmConfig((v) => !v)}
+              className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold inline-flex items-center gap-1 transition"
+            >
+              <Settings2 className="w-4 h-4" /> 大模型 API
+            </button>
           </div>
         </div>
+
+        {showLlmConfig && (
+          <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">大模型厂商</label>
+              <select
+                value={llmProvider}
+                onChange={(e) => {
+                  const p = e.target.value as "gemini" | "openai";
+                  setLlmProvider(p);
+                  setLlmModel(p === "gemini" ? "gemini-2.0-flash" : "gpt-4o-mini");
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI / DeepSeek 兼容</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">API Key（留空用内置引擎）</label>
+              <input
+                type="password"
+                value={llmApiKey}
+                onChange={(e) => setLlmApiKey(e.target.value)}
+                placeholder="sk-... 或 AIza..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">模型名称</label>
+              <input
+                value={llmModel}
+                onChange={(e) => setLlmModel(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">Base URL（OpenAI 兼容用）</label>
+              <input
+                value={llmBaseUrl}
+                onChange={(e) => setLlmBaseUrl(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+              />
+            </div>
+          </div>
+        )}
 
         <textarea
           rows={5}
@@ -478,6 +628,16 @@ export default function AutoListWorkbench({
                           多 AI 共识分：{item.consensusScore}%
                         </span>
                       )}
+                      {item.status === "erro_validacao" && (
+                        <button
+                          type="button"
+                          onClick={() => handleSingleItemRevalidate(item)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> 修正后重新论证
+                        </button>
+                      )}
+
                       {item.status === "pronto_confirmacao" && (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                           <CheckCircle2 className="w-3.5 h-3.5" /> 共识通过 · 待人工确认
@@ -514,6 +674,16 @@ export default function AutoListWorkbench({
                           <ChevronDown className="w-3.5 h-3.5" />
                         )}
                       </button>
+
+                      {item.status === "erro_validacao" && (
+                        <button
+                          type="button"
+                          onClick={() => handleSingleItemRevalidate(item)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> 修正后重新论证
+                        </button>
+                      )}
 
                       {item.status === "pronto_confirmacao" && (
                         <button
