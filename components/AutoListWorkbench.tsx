@@ -63,6 +63,7 @@ type TargetField =
   | "stock"
   | "unit"
   | "image"
+  | "video"
   | "specsText"
   | "notes";
 
@@ -76,6 +77,7 @@ const TARGET_FIELD_OPTIONS: { value: TargetField; label: string }[] = [
   { value: "stock", label: "库存数量" },
   { value: "unit", label: "包装单位" },
   { value: "image", label: "主图链接" },
+  { value: "video", label: "视频链接" },
   { value: "specsText", label: "规格参数" },
   { value: "notes", label: "备注说明" },
 ];
@@ -95,6 +97,7 @@ function autoGuessField(header: string): TargetField {
   if (h.includes("起订") || h.includes("moq") || h.includes("mínimo") || h.includes("minimo")) return "moq";
   if (h.includes("库存") || h.includes("stock") || h.includes("estoque") || h.includes("qtd")) return "stock";
   if (h.includes("单位") || h.includes("包装") || h.includes("unit") || h.includes("unidade") || h.includes("caixa")) return "unit";
+  if (h.includes("视频") || h.includes("video") || h.includes("vídeo") || h.includes("mp4")) return "video";
   if (h.includes("图") || h.includes("img") || h.includes("image") || h.includes("foto") || h.includes("url")) return "image";
   if (h.includes("规格") || h.includes("参数") || h.includes("属性") || h.includes("spec") || h.includes("espec")) return "specsText";
   if (h.includes("备注") || h.includes("说明") || h.includes("note") || h.includes("obs") || h.includes("desc")) return "notes";
@@ -226,6 +229,35 @@ export default function AutoListWorkbench({
         }
       };
       reader.readAsText(file, "utf-8");
+    }
+  }
+
+  async function handleSingleItemMediaUpload(
+    rowId: string,
+    mediaType: "image" | "video",
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("files", file);
+    const res = await fetch("/api/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    const url = data?.uploaded?.[0]?.url;
+    if (res.ok && url) {
+      setItems((prev) =>
+        prev.map((it) => {
+          if (it.rowId !== rowId) return it;
+          if (mediaType === "image") {
+            return {
+              ...it,
+              image: url,
+              warnings: it.warnings.filter((w) => !w.includes("imagem")),
+            };
+          }
+          return { ...it, video: url };
+        })
+      );
     }
   }
 
@@ -811,6 +843,69 @@ export default function AutoListWorkbench({
                       </div>
                     </div>
                   )}
+
+                  {/* 单个商品独立主图 / 视频预览与补传区 */}
+                  <div className="flex flex-wrap items-center gap-4 bg-white rounded-xl border border-slate-200 p-3 text-xs">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
+                      />
+                      <div className="space-y-1">
+                        <div className="font-semibold text-slate-700">
+                          商品主图{" "}
+                          {item.image.includes("unsplash.com") && (
+                            <span className="text-[10px] text-amber-600 font-normal">
+                              （默认图/外链，可单独替换）
+                            </span>
+                          )}
+                        </div>
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold cursor-pointer transition">
+                          <ImagePlus className="w-3.5 h-3.5" /> 单独上传 / 更换图片
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={item.status === "publicado"}
+                            onChange={(e) => handleSingleItemMediaUpload(item.rowId, "image", e)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="h-10 w-px bg-slate-200 hidden sm:block" />
+
+                    <div className="flex items-center gap-3">
+                      {item.video ? (
+                        <video
+                          src={item.video}
+                          className="w-20 h-14 rounded-lg object-cover bg-black border border-slate-200"
+                          muted
+                        />
+                      ) : (
+                        <div className="w-20 h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400">
+                          暂无视频
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <div className="font-semibold text-slate-700">
+                          商品演示视频（可选）
+                        </div>
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold cursor-pointer transition">
+                          <Upload className="w-3.5 h-3.5" />{" "}
+                          {item.video ? "更换视频" : "单独上传视频"}
+                          <input
+                            type="file"
+                            accept="video/*"
+                            disabled={item.status === "publicado"}
+                            onChange={(e) => handleSingleItemMediaUpload(item.rowId, "video", e)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
 
                   {/* 人工微调区 */}
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
