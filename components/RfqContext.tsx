@@ -8,6 +8,8 @@ export interface CartItem {
   quantity: number;
 }
 
+export type Lang = "pt" | "zh";
+
 interface RfqContextValue {
   items: CartItem[];
   addItem: (product: Product, quantity?: number) => void;
@@ -18,6 +20,8 @@ interface RfqContextValue {
   user: Omit<User, "password"> | null;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
 }
 
 const RfqContext = createContext<RfqContextValue | null>(null);
@@ -32,16 +36,28 @@ export function getTierPrice(product: Product, qty: number): number {
 export function RfqProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [user, setUser] = useState<Omit<User, "password"> | null>(null);
+  const [lang, setLangState] = useState<Lang>("pt");
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("9h_rfq_cart");
       if (saved) setItems(JSON.parse(saved));
+      const savedLang = localStorage.getItem("9h_lang");
+      if (savedLang === "pt" || savedLang === "zh") setLangState(savedLang);
     } catch {
       // ignore
     }
     refreshUser();
   }, []);
+
+  function setLang(next: Lang) {
+    setLangState(next);
+    try {
+      localStorage.setItem("9h_lang", next);
+    } catch {
+      // ignore
+    }
+  }
 
   useEffect(() => {
     try {
@@ -111,6 +127,8 @@ export function RfqProvider({ children }: { children: React.ReactNode }) {
         user,
         refreshUser,
         logout,
+        lang,
+        setLang,
       }}
     >
       {children}

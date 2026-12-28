@@ -40,7 +40,8 @@ function CategoryIcon({ name, className }: { name: string; className?: string })
 }
 
 export default function StorefrontPage() {
-  const { addItem } = useRfq();
+  const { addItem, lang } = useRfq();
+  const isZh = lang === "zh";
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCat, setSelectedCat] = useState<string>("all");
@@ -78,30 +79,33 @@ export default function StorefrontPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-semibold">
-              <span>PORTAL DE ATACADO 9H</span>
+              <span>{isZh ? "9H 巴西批发官方门户" : "PORTAL DE ATACADO 9H"}</span>
               <span>•</span>
-              <span>ESTOQUE NO BRASIL</span>
+              <span>{isZh ? "巴西本土现货" : "ESTOQUE NO BRASIL"}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
-              Fornecimento Direto em Atacado para Lojistas e Distribuidores
+              {isZh
+                ? "面向零售商与分销商的 9H 源头批发独立站"
+                : "Fornecimento Direto em Atacado para Lojistas e Distribuidores"}
             </h1>
             <p className="text-slate-300 text-base sm:text-lg max-w-2xl">
-              Explore nosso catálogo organizado por categorias com preços escalonados por volume,
-              pedido mínimo transparente (MOQ) e envio rápido de cotação online (RFQ).
+              {isZh
+                ? "按品类清晰分类，支持阶梯批发价、透明起订量（MOQ）及在线询盘报价单（RFQ）一键提交。"
+                : "Explore nosso catálogo organizado por categorias com preços escalonados por volume, pedido mínimo transparente (MOQ) e envio rápido de cotação online (RFQ)."}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <a
                 href="#catalogo"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/25"
               >
-                Explorar Catálogo
+                {isZh ? "浏览商品目录" : "Explorar Catálogo"}
                 <ArrowRight className="w-4 h-4" />
               </a>
               <Link
                 href="/rfq"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition"
               >
-                Montar Cotação (RFQ)
+                {isZh ? "在线询盘报价 (RFQ)" : "Montar Cotação (RFQ)"}
               </Link>
             </div>
           </div>
@@ -154,13 +158,15 @@ export default function StorefrontPage() {
                 selectedCat === "all" ? "text-white" : "text-blue-600"
               }`}
             />
-            <div className="font-bold text-sm">Todas as Categorias</div>
+            <div className="font-bold text-sm">
+              {isZh ? "全部品类" : "Todas as Categorias"}
+            </div>
             <div
               className={`text-xs mt-0.5 ${
                 selectedCat === "all" ? "text-blue-100" : "text-slate-500"
               }`}
             >
-              Catálogo completo
+              {isZh ? "查看完整目录" : "Catálogo completo"}
             </div>
           </button>
 
@@ -200,12 +206,15 @@ export default function StorefrontPage() {
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
               {selectedCat === "all"
-                ? "Catálogo Geral de Atacado"
+                ? isZh
+                  ? "全部批发商品目录"
+                  : "Catálogo Geral de Atacado"
                 : categories.find((c) => c.id === selectedCat)?.name || "Produtos"}
             </h2>
             <p className="text-sm text-slate-500">
-              {products.length} {products.length === 1 ? "item disponível" : "itens disponíveis"} para
-              cotação imediata
+              {isZh
+                ? `共 ${products.length} 款现货商品可供询盘报价`
+                : `${products.length} ${products.length === 1 ? "item disponível" : "itens disponíveis"} para cotação imediata`}
             </p>
           </div>
 
@@ -215,7 +224,11 @@ export default function StorefrontPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome, SKU (ex: 9H-GLS)..."
+              placeholder={
+                isZh
+                  ? "搜索商品名称、货号 SKU（如 9H-GLS）..."
+                  : "Buscar por nome, SKU (ex: 9H-GLS)..."
+              }
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -299,7 +312,7 @@ export default function StorefrontPage() {
                         onClick={() => setActiveProduct(product)}
                         className="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition"
                       >
-                        Detalhes
+                        {isZh ? "查看详情" : "Detalhes"}
                       </button>
                       <button
                         onClick={() => handleQuickAdd(product)}
@@ -311,11 +324,11 @@ export default function StorefrontPage() {
                       >
                         {addedId === product.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5" /> Adicionado
+                            <Check className="w-3.5 h-3.5" /> {isZh ? "已加入" : "Adicionado"}
                           </>
                         ) : (
                           <>
-                            <Plus className="w-3.5 h-3.5" /> Cotar
+                            <Plus className="w-3.5 h-3.5" /> {isZh ? "加入询盘" : "Cotar"}
                           </>
                         )}
                       </button>
