@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       uploaded.push({
         originalName: file.name,
         skuHint: base.trim().toUpperCase(),
-        url: `/images/uploads/${fileName}`,
+        url: `/api/uploads/${fileName}`,
       });
     }
 

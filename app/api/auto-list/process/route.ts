@@ -239,7 +239,7 @@ export async function POST(req: NextRequest) {
 
     if (!image) {
       warnings.push("Sem URL de imagem (será usada imagem padrão se não informar)");
-    } else if (!/^(https?:\/\/|\/images\/)/i.test(image)) {
+    } else if (!/^(https?:\/\/|\/images\/|\/api\/uploads\/)/i.test(image)) {
       errors.push("URL da imagem inválida (use http://, https:// ou envie imagem local)");
     }
 
