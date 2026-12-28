@@ -1,0 +1,5 @@
+sku,name,rawCategory,basePrice,moq,stock,unit,image,specsText,notes
+9H-GAN-120W-NEW,Carregador Turbo GaN 120W 4 Portas 9H Ultra (Caixa c/ 10 un.),Carregadores,850.00,2,140,caixa (10 un.),http://localhost:3000/images/test-9h-gan-100w.jpg,Potência:120W GaN PD 3.0; Portas:3x USB-C + 1x USB-A; Tensão:Bivolt 100-240V,Novo lote 2026 com plugue Brasil
+9H-CER-16PM-NEW,Película Cerâmica Fosca Gamer 9H Full Cover (Caixa c/ 50 un.),Películas,138.00,5,300,caixa (50 un.),https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?auto=format&fit=crop&w=800&q=80,Acabamento:Fosco Anti-Reflexo; Dureza:9H Flexível,Alta saída em lojas físicas
+9H-PBK-20K-NEW,Power Bank Magnético 20000mAh 22.5W Slim (10 un.),,720.00,2,85,caixa (10 un.),https://images.unsplash.com/photo-1609081219090-a6d81d3085bf?auto=format&fit=crop&w=800&q=80,Capacidade:20000mAh; Carga:MagSafe 15W + USB-C 22.5W,类目留空用于测试人工复核
+9H-ERR-DEMO,Capa Super Indestrutível 100% Original (Lote 20 un.),Capas,190.00,3,50,lote (20 un.),,Material:TPU,测试 IA-3 合规风控拦截
