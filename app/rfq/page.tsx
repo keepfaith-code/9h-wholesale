@@ -10,7 +10,8 @@ function formatBRL(v: number) {
 }
 
 export default function RfqPage() {
-  const { items, updateQty, removeItem, clearCart, user } = useRfq();
+  const { items, updateQty, removeItem, clearCart, user, lang } = useRfq();
+  const isZh = lang === "zh";
   const [companyName, setCompanyName] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [contactName, setContactName] = useState("");
@@ -130,12 +131,16 @@ export default function RfqPage() {
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600 mb-2"
         >
-          <ArrowLeft className="w-4 h-4" /> Continuar explorando o catálogo
+          <ArrowLeft className="w-4 h-4" />{" "}
+          {isZh ? "继续浏览商品目录" : "Continuar explorando o catálogo"}
         </Link>
-        <h1 className="text-3xl font-extrabold text-slate-900">Lista de Cotação (RFQ)</h1>
+        <h1 className="text-3xl font-extrabold text-slate-900">
+          {isZh ? "询盘报价单 (RFQ)" : "Lista de Cotação (RFQ)"}
+        </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Ajuste as quantidades para desbloquear faixas de desconto por volume e envie sua cotação
-          para a equipe 9H Atacado.
+          {isZh
+            ? "调整采购数量可自动解锁更低阶梯批发价，支持在线提交、WhatsApp 一键发送或导出 PDF 报价单。"
+            : "Ajuste as quantidades para desbloquear faixas de desconto por volume e envie sua cotação para a equipe 9H Atacado."}
         </p>
       </div>
 
@@ -213,10 +218,12 @@ export default function RfqPage() {
             <div className="bg-slate-900 text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-xs text-slate-400 uppercase font-semibold">
-                  Total Estimado da Cotação / 报价总计
+                  {isZh ? "预估报价总计" : "Total Estimado da Cotação"}
                 </div>
                 <div className="text-xs text-slate-400">
-                  Sujeito a confirmação de frete e impostos (ST/ICMS)
+                  {isZh
+                    ? "最终金额以确认运费及税费 (ST/ICMS) 为准"
+                    : "Sujeito a confirmação de frete e impostos (ST/ICMS)"}
                 </div>
               </div>
               <div className="text-2xl font-extrabold">{formatBRL(estimatedTotal)}</div>
@@ -230,7 +237,7 @@ export default function RfqPage() {
                 className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition shadow-sm"
               >
                 <MessageCircle className="w-4 h-4" />
-                WhatsApp 一键发送报价单
+                {isZh ? "WhatsApp 一键发送报价单" : "Enviar Cotação via WhatsApp"}
               </a>
               <button
                 type="button"
@@ -238,7 +245,7 @@ export default function RfqPage() {
                 className="py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm inline-flex items-center justify-center gap-2 transition"
               >
                 <Printer className="w-4 h-4" />
-                导出 / 打印 PDF 报价单
+                {isZh ? "导出 / 打印 PDF 报价单" : "Exportar / Imprimir PDF"}
               </button>
             </div>
           </div>
@@ -248,7 +255,9 @@ export default function RfqPage() {
               onSubmit={handleSubmit}
               className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm"
             >
-              <h2 className="font-bold text-lg text-slate-900">Dados do Comprador (B2B)</h2>
+              <h2 className="font-bold text-lg text-slate-900">
+                {isZh ? "采购商信息 (B2B)" : "Dados do Comprador (B2B)"}
+              </h2>
 
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
@@ -258,7 +267,7 @@ export default function RfqPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Razão Social / Nome da Loja *
+                  {isZh ? "公司名称 / 店铺名称 *" : "Razão Social / Nome da Loja *"}
                 </label>
                 <input
                   required
@@ -271,7 +280,9 @@ export default function RfqPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">CNPJ</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isZh ? "税号 (CNPJ)" : "CNPJ"}
+                  </label>
                   <input
                     value={cnpj}
                     onChange={(e) => setCnpj(e.target.value)}
@@ -281,7 +292,7 @@ export default function RfqPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    WhatsApp / Telefone *
+                    {isZh ? "WhatsApp / 联系电话 *" : "WhatsApp / Telefone *"}
                   </label>
                   <input
                     required
@@ -296,19 +307,19 @@ export default function RfqPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nome do Responsável *
+                    {isZh ? "联系人姓名 *" : "Nome do Responsável *"}
                   </label>
                   <input
                     required
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Seu nome"
+                    placeholder={isZh ? "您的姓名" : "Seu nome"}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    E-mail Comercial *
+                    {isZh ? "商务邮箱 *" : "E-mail Comercial *"}
                   </label>
                   <input
                     required
@@ -323,13 +334,19 @@ export default function RfqPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Observações (cidade de entrega, grade de modelos, prazo)
+                  {isZh
+                    ? "备注说明（收货城市、混批型号要求、交期等）"
+                    : "Observações (cidade de entrega, grade de modelos, prazo)"}
                 </label>
                 <textarea
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Informe detalhes sobre modelos desejados ou transportadora de preferência..."
+                  placeholder={
+                    isZh
+                      ? "请填写收货地址、型号配比或指定物流方式..."
+                      : "Informe detalhes sobre modelos desejados ou transportadora de preferência..."
+                  }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -340,7 +357,13 @@ export default function RfqPage() {
                 className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition"
               >
                 <Send className="w-4 h-4" />
-                {submitting ? "Enviando Cotação..." : "Enviar Solicitação de Cotação"}
+                {submitting
+                  ? isZh
+                    ? "正在提交询盘..."
+                    : "Enviando Cotação..."
+                  : isZh
+                  ? "提交在线询盘申请"
+                  : "Enviar Solicitação de Cotação"}
               </button>
             </form>
           </div>
